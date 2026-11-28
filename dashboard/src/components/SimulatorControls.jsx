@@ -6,80 +6,88 @@ export default function SimulatorControls({ currentScenario, onSelectScenario })
     {
       id: 'NORMAL',
       label: '1. Berenang Normal (Aman)',
-      desc: 'SpO2 98%, HR 75, Dek Kering/Berenang Telentang',
+      desc: 'SpO₂ 98%, HR 75 BPM, sensor air kering atau stabil',
       color: 'var(--status-safe)',
-      icon: <CheckCircle2 size={16} color="var(--accent-mint)" />
+      icon: <CheckCircle2 size={16} color="var(--accent-mint)" aria-hidden="true" />,
     },
     {
       id: 'WASPADA',
-      label: '2. Tercebur / Immersion (Waspada)',
-      desc: 'SpO2 92%, HR 110 (Stres Takikardia), Sensor Air Aktif',
+      label: '2. Tercebur di Air (Waspada)',
+      desc: 'SpO₂ 92%, HR 110 BPM, sensor pinggang terendam',
       color: 'var(--status-warn)',
-      icon: <AlertCircle size={16} color="var(--status-warn)" />
+      icon: <AlertCircle size={16} color="var(--status-warn)" aria-hidden="true" />,
     },
     {
       id: 'KRITIS_HYPOXIA',
-      label: '3. Tenggelam Akut & Hipoksia (Kritis)',
-      desc: 'SpO2 78%, HR 145, Suhu 32.8°C (Hipotermia Ringan)',
+      label: '3. Hipoksia Akut (Kritis)',
+      desc: 'SpO₂ 78%, HR 145 BPM, sensor pinggang dan leher terendam',
       color: 'var(--status-crit-bright)',
-      icon: <AlertOctagon size={16} color="var(--status-crit-bright)" />
+      icon: <AlertOctagon size={16} color="var(--status-crit-bright)" aria-hidden="true" />,
     },
     {
       id: 'KRITIS_FACEDOWN',
-      label: '4. Korban Pingsan Telungkup (Kritis Ekstrem)',
-      desc: 'Wajah Menghadap Air (Face-Down), SpO2 70%, HR 45 (Near-Drowning)',
+      label: '4. Korban Pingsan Telungkup (Kritis)',
+      desc: 'Sensor leher terendam penuh, SpO₂ 70%, HR 45 BPM',
       color: 'var(--status-crit-bright)',
-      icon: <AlertOctagon size={16} color="var(--status-crit-bright)" />
+      icon: <AlertOctagon size={16} color="var(--status-crit-bright)" aria-hidden="true" />,
     },
   ];
 
   return (
-    <div className="card" style={{
-      background: 'var(--bg-surface-elevated)',
-      border: '1px solid var(--border-medium)',
-      padding: '1rem 1.25rem'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+    <section
+      aria-label="Pemilih skenario simulasi SAR"
+      className="card"
+      style={{
+        background: 'var(--bg-surface-elevated)',
+        border: '1px solid var(--border-medium)',
+        padding: '1rem 1.15rem',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <PlayCircle size={17} color="#D9822B" />
-          <strong style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-primary)' }}>
-            SAR Test Scenario Generator (Demo Sidang Mode)
-          </strong>
+          <PlayCircle size={17} color="var(--status-warn)" aria-hidden="true" />
+          <h2 style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            Simulasi Skenario
+          </h2>
         </div>
-        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-          Pilih skenario simulasi tanpa hardware
+        <span style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>
+          Uji tampilan dan alarm tanpa alat
         </span>
       </div>
 
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-        gap: '0.65rem'
-      }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
+          gap: '0.65rem',
+        }}
+      >
         {scenarios.map((sc) => {
           const isSelected = currentScenario === sc.id;
           return (
             <button
+              type="button"
               key={sc.id}
               onClick={() => onSelectScenario(sc.id)}
+              aria-pressed={isSelected}
               className="btn btn-outline"
               style={{
                 display: 'flex',
                 alignItems: 'flex-start',
                 textAlign: 'left',
                 gap: '0.65rem',
-                padding: '0.65rem 0.85rem',
+                padding: '0.7rem 0.85rem',
+                borderWidth: isSelected ? '2px' : '1px',
                 borderColor: isSelected ? sc.color : 'var(--border-subtle)',
-                background: isSelected ? 'rgba(40, 134, 97, 0.12)' : 'var(--bg-app)',
-                boxShadow: isSelected ? 'var(--shadow-glow-safe)' : 'none'
+                background: isSelected ? 'var(--bg-surface)' : 'var(--bg-app)',
               }}
             >
-              <div style={{ marginTop: '2px' }}>{sc.icon}</div>
+              <div style={{ marginTop: '2px', flexShrink: 0 }}>{sc.icon}</div>
               <div>
-                <strong style={{ display: 'block', fontSize: '0.75rem', color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
+                <strong style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-primary)' }}>
                   {sc.label}
                 </strong>
-                <span style={{ fontSize: '0.675rem', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 400 }}>
                   {sc.desc}
                 </span>
               </div>
@@ -87,6 +95,6 @@ export default function SimulatorControls({ currentScenario, onSelectScenario })
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

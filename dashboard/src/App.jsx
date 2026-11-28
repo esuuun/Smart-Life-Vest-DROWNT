@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { MotionConfig, AnimatePresence, motion } from 'motion/react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import OverviewPage from './components/OverviewPage';
@@ -8,13 +9,35 @@ import DevicesPage from './components/DevicesPage';
 import SettingsPage from './components/SettingsPage';
 import { serialService } from './services/serialService';
 import { bleService } from './services/bleService';
+import { PAGE_VARIANTS } from './motionPresets';
 
-// Initial Mock Telemetry State (Titik awal: Danau Kenanga Rektorat UI Depok)
+const DEFAULT_THRESHOLDS = {
+  neckThreshold: 30,
+  hypoxiaThreshold: 88,
+  tachyThreshold: 130,
+};
+
+function loadSavedThresholds() {
+  try {
+    const raw = localStorage.getItem('drownt_sar_thresholds');
+    if (!raw) return DEFAULT_THRESHOLDS;
+    const parsed = JSON.parse(raw);
+    return {
+      neckThreshold: Number(parsed.neckThreshold) || DEFAULT_THRESHOLDS.neckThreshold,
+      hypoxiaThreshold: Number(parsed.hypoxiaThreshold) || DEFAULT_THRESHOLDS.hypoxiaThreshold,
+      tachyThreshold: Number(parsed.tachyThreshold) || DEFAULT_THRESHOLDS.tachyThreshold,
+    };
+  } catch {
+    return DEFAULT_THRESHOLDS;
+  }
+}
+
+// Initial Standby Telemetry State (Honest offline zeros, no fabricated metrics)
 const initialTelemetry = {
   id: 'VEST-01',
   seq: 0,
-  timestamp: new Date().toLocaleTimeString(),
-  status: 'AMAN',
+  timestamp: '--:--:--',
+  status: 'STANDBY',
   riskScore: 0,
   spo2: 0,
   heartRate: 0,
@@ -24,15 +47,15 @@ const initialTelemetry = {
   inWater: false,
   latitude: -6.3627,
   longitude: 106.8272,
-  satellites: 9,
-  probAman: 0.94,
-  probWaspada: 0.05,
-  probKritis: 0.01,
+  satellites: 0,
+  probAman: 0,
+  probWaspada: 0,
+  probKritis: 0,
 };
 
 export default function App() {
   const [activePage, setActivePage] = useState('overview');
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const [telemetry, setTelemetry] = useState(initialTelemetry);
@@ -41,9 +64,31 @@ export default function App() {
   const [connectionState, setConnectionState] = useState({ connected: false });
   const [isSimulatorActive, setIsSimulatorActive] = useState(false);
   const [currentScenario, setCurrentScenario] = useState('NORMAL');
-  const [isMuted, setIsMuted] = useState(false); // Default: Suara alarm aktif!
-  const [theme, setTheme] = useState('light');  // Default: Light Mode
+  const [isMuted, setIsMuted] = useState(false);
+  const [theme, setTheme] = useState('light');
+  const [thresholds, setThresholds] = useState(loadSavedThresholds);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [notice, setNotice] = useState(null);
   const alarmAudioRef = useRef(null);
+
+  const showNotice = (type, message) => {
+    setNotice({ type, message });
+  };
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const handleSaveThresholds = (next) => {
+    setThresholds(next);
+    try {
+      localStorage.setItem('drownt_sar_thresholds', JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -149,6 +194,8 @@ export default function App() {
 
   // Koneksi Web Serial USB
   const handleConnectSerial = async () => {
+    setIsConnecting(true);
+    setNotice(null);
     try {
       if (isSimulatorActive) {
         serialService.stopSimulator();
@@ -157,7 +204,9 @@ export default function App() {
       await serialService.connect(handleDataReceived, setConnectionState);
     } catch (err) {
       console.error('Serial connect error:', err);
-      alert('Koneksi Serial Gagal: ' + err.message);
+      showNotice('error', 'USB Serial connection failed: ' + err.message);
+    } finally {
+      setIsConnecting(false);
     }
   };
 
@@ -167,6 +216,8 @@ export default function App() {
 
   // Koneksi Nirkabel Web Bluetooth (BLE)
   const handleConnectBLE = async () => {
+    setIsConnecting(true);
+    setNotice(null);
     try {
       if (isSimulatorActive) {
         serialService.stopSimulator();
@@ -176,8 +227,10 @@ export default function App() {
     } catch (err) {
       console.error('BLE connect error:', err);
       if (err.name !== 'NotFoundError') {
-        alert('Koneksi Bluetooth Gagal: ' + err.message);
+        showNotice('error', 'Bluetooth BLE connection failed: ' + err.message);
       }
+    } finally {
+      setIsConnecting(false);
     }
   };
 
@@ -215,7 +268,7 @@ export default function App() {
   // Export Data Sesi ke CSV
   const handleExportCSV = () => {
     if (logs.length === 0) {
-      alert('Belum ada data rekaman telemetri untuk di-export.');
+      showNotice('info', 'No telemetry packets recorded yet. Start Demo Sim or connect a vest first.');
       return;
     }
 
@@ -233,9 +286,9 @@ export default function App() {
       'Latitude',
       'Longitude',
       'Satellites',
-      'Prob_Aman',
-      'Prob_Waspada',
-      'Prob_Kritis'
+      'Prob_Safe',
+      'Prob_Warning',
+      'Prob_Critical'
     ];
 
     const csvRows = logs.map((l) => [
@@ -269,94 +322,159 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
-      {/* 1. Global Navigation Sidebar */}
-      <Sidebar
-        activePage={activePage}
-        setActivePage={setActivePage}
-        isCollapsed={isSidebarCollapsed}
-        setIsCollapsed={setIsSidebarCollapsed}
-        connectionState={connectionState}
-        currentStatus={telemetry.status}
-        packetCount={logs.length}
-        isMobileOpen={isMobileSidebarOpen}
-        setIsMobileOpen={setIsMobileSidebarOpen}
-      />
+    <MotionConfig reducedMotion="never">
+      <div className="app-shell">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
 
-      {/* 2. Main Viewport Container */}
-      <div className={`main-viewport ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
-        {/* Top Header Bar */}
-        <Header
+        <Sidebar
           activePage={activePage}
-          onToggleMobileSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+          setActivePage={setActivePage}
+          isCollapsed={isSidebarCollapsed}
+          setIsCollapsed={setIsSidebarCollapsed}
           connectionState={connectionState}
-          onConnectSerial={handleConnectSerial}
-          onDisconnectSerial={handleDisconnectSerial}
-          onConnectBLE={handleConnectBLE}
-          onDisconnectBLE={handleDisconnectBLE}
           isSimulatorActive={isSimulatorActive}
-          onToggleSimulator={handleToggleSimulator}
-          isMuted={isMuted}
-          onToggleMute={() => setIsMuted(!isMuted)}
-          onExportCSV={handleExportCSV}
           currentStatus={telemetry.status}
           packetCount={logs.length}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
+          isMobileOpen={isMobileSidebarOpen}
+          setIsMobileOpen={setIsMobileSidebarOpen}
         />
 
-        {/* Dynamic Page Views */}
-        <main className="content-area">
-          {activePage === 'overview' && (
-            <OverviewPage
-              telemetry={telemetry}
-              breadcrumbs={breadcrumbs}
-              logs={logs}
-              onClearLogs={() => setLogs([])}
-              connectionState={connectionState}
-              isSimulatorActive={isSimulatorActive}
-              currentScenario={currentScenario}
-              onSelectScenario={handleSelectScenario}
-              onSetPresetLocation={handleSetPresetLocation}
-              theme={theme}
-            />
-          )}
+        <div className={`main-viewport ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+          <Header
+            activePage={activePage}
+            onToggleMobileSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+            connectionState={connectionState}
+            isConnecting={isConnecting}
+            onConnectSerial={handleConnectSerial}
+            onDisconnectSerial={handleDisconnectSerial}
+            onConnectBLE={handleConnectBLE}
+            onDisconnectBLE={handleDisconnectBLE}
+            isSimulatorActive={isSimulatorActive}
+            onToggleSimulator={handleToggleSimulator}
+            isMuted={isMuted}
+            onToggleMute={() => setIsMuted(!isMuted)}
+            onExportCSV={handleExportCSV}
+            currentStatus={telemetry.status}
+            packetCount={logs.length}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+          />
 
-          {activePage === 'reports' && (
-            <ReportPage
-              telemetry={telemetry}
-              logs={logs}
-              currentScenario={currentScenario}
-              onExportCSV={handleExportCSV}
-            />
-          )}
+          <main id="main-content" className="content-area">
+            <AnimatePresence>
+              {isConnecting && (
+                <motion.div
+                  key="connecting-banner"
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  className="toast-banner toast-info"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span>Connecting to DROWNT device... select a port or device in the browser prompt.</span>
+                </motion.div>
+              )}
 
-          {activePage === 'history' && (
-            <HistoryPage
-              logs={logs}
-              onClearLogs={() => setLogs([])}
-              onExportCSV={handleExportCSV}
-            />
-          )}
+              {notice && (
+                <motion.div
+                  key="notice-banner"
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  className={`toast-banner ${notice.type === 'error' ? 'toast-error' : 'toast-info'}`}
+                  role="alert"
+                >
+                  <span>{notice.message}</span>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setNotice(null)}
+                    aria-label="Dismiss notification"
+                    style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
+                  >
+                    Dismiss
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-          {activePage === 'devices' && (
-            <DevicesPage
-              telemetry={telemetry}
-              connectionState={connectionState}
-            />
-          )}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activePage}
+                variants={PAGE_VARIANTS}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                {activePage === 'overview' && (
+                  <OverviewPage
+                    telemetry={telemetry}
+                    breadcrumbs={breadcrumbs}
+                    logs={logs}
+                    connectionState={connectionState}
+                    isConnecting={isConnecting}
+                    onConnectSerial={handleConnectSerial}
+                    onDisconnectSerial={handleDisconnectSerial}
+                    onConnectBLE={handleConnectBLE}
+                    onDisconnectBLE={handleDisconnectBLE}
+                    isSimulatorActive={isSimulatorActive}
+                    onToggleSimulator={handleToggleSimulator}
+                    isMuted={isMuted}
+                    onToggleMute={() => setIsMuted(!isMuted)}
+                    currentScenario={currentScenario}
+                    onSelectScenario={handleSelectScenario}
+                    onSetPresetLocation={handleSetPresetLocation}
+                    thresholds={thresholds}
+                    theme={theme}
+                  />
+                )}
 
-          {activePage === 'settings' && (
-            <SettingsPage
-              isMuted={isMuted}
-              onToggleMute={() => setIsMuted(!isMuted)}
-              theme={theme}
-              onToggleTheme={handleToggleTheme}
-              currentStatus={telemetry.status}
-            />
-          )}
-        </main>
+                {activePage === 'reports' && (
+                  <ReportPage
+                    telemetry={telemetry}
+                    logs={logs}
+                    currentScenario={currentScenario}
+                    onExportCSV={handleExportCSV}
+                    onToggleSimulator={handleToggleSimulator}
+                    onGoOverview={() => setActivePage('overview')}
+                  />
+                )}
+
+                {activePage === 'history' && (
+                  <HistoryPage
+                    logs={logs}
+                    onClearLogs={() => setLogs([])}
+                    onExportCSV={handleExportCSV}
+                    onToggleSimulator={handleToggleSimulator}
+                  />
+                )}
+
+                {activePage === 'devices' && (
+                  <DevicesPage
+                    telemetry={telemetry}
+                    connectionState={connectionState}
+                  />
+                )}
+
+                {activePage === 'settings' && (
+                  <SettingsPage
+                    isMuted={isMuted}
+                    onToggleMute={() => setIsMuted(!isMuted)}
+                    theme={theme}
+                    onToggleTheme={handleToggleTheme}
+                    currentStatus={telemetry.status}
+                    thresholds={thresholds}
+                    onSaveThresholds={handleSaveThresholds}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }

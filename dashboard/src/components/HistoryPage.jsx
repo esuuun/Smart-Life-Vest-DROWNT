@@ -1,109 +1,145 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   History,
   Search,
-  Filter,
   Download,
   Trash2,
   ChevronDown,
   ChevronUp,
-  AlertTriangle,
-  Heart,
-  Wind,
-  Droplets,
-  MapPin,
-  CheckCircle2,
-  Clock
+  Play,
+  X
 } from 'lucide-react';
+import { SPRING_SNAPPY } from '../motionPresets';
 
-export default function HistoryPage({ logs, onClearLogs, onExportCSV }) {
+function formatStatus(st) {
+  if (st === 'KRITIS') return 'Critical';
+  if (st === 'WASPADA') return 'Warning';
+  if (st === 'AMAN') return 'Safe';
+  return st || 'Standby';
+}
+
+export default function HistoryPage({ logs, onClearLogs, onExportCSV, onToggleSimulator }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedLog, setSelectedLog] = useState(null);
   const [page, setPage] = useState(1);
   const rowsPerPage = 20;
 
-  // Filter logs berdasarkan search & status
+  useEffect(() => {
+    if (!selectedLog) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setSelectedLog(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedLog]);
+
   const filteredLogs = useMemo(() => {
     return logs.filter((log) => {
       const matchStatus = statusFilter === 'ALL' || log.status === statusFilter;
+      const q = searchTerm.toLowerCase();
       const matchSearch =
-        searchTerm === '' ||
-        log.timestamp?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        String(log.seq).includes(searchTerm) ||
-        log.status?.toLowerCase().includes(searchTerm.toLowerCase());
+        q === '' ||
+        log.timestamp?.toLowerCase().includes(q) ||
+        String(log.seq).includes(q) ||
+        log.status?.toLowerCase().includes(q) ||
+        formatStatus(log.status).toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
   }, [logs, statusFilter, searchTerm]);
 
-  // Reverse urutan agar data terbaru di atas
-  const displayLogs = useMemo(() => {
-    return [...filteredLogs].reverse();
-  }, [filteredLogs]);
-
+  const displayLogs = useMemo(() => [...filteredLogs].reverse(), [filteredLogs]);
   const totalPages = Math.max(1, Math.ceil(displayLogs.length / rowsPerPage));
   const paginatedLogs = displayLogs.slice((page - 1) * rowsPerPage, page * rowsPerPage);
 
   const filterTabs = [
-    { id: 'ALL', label: 'Semua Status', count: logs.length },
-    { id: 'AMAN', label: 'AMAN', count: logs.filter((l) => l.status === 'AMAN').length },
-    { id: 'WASPADA', label: 'WASPADA', count: logs.filter((l) => l.status === 'WASPADA').length },
-    { id: 'KRITIS', label: 'KRITIS', count: logs.filter((l) => l.status === 'KRITIS').length },
+    { id: 'ALL', label: 'All', count: logs.length },
+    { id: 'AMAN', label: 'Safe', count: logs.filter((l) => l.status === 'AMAN').length },
+    { id: 'WASPADA', label: 'Warning', count: logs.filter((l) => l.status === 'WASPADA').length },
+    { id: 'KRITIS', label: 'Critical', count: logs.filter((l) => l.status === 'KRITIS').length },
   ];
 
   return (
     <div className="history-page-container">
-      {/* Page Header */}
       <div className="page-header-row">
         <div>
-          <h2 className="page-title">Telemetry History & Records</h2>
+          <h2 className="page-title">Telemetry History</h2>
           <p className="page-subtitle">
-            Daftar lengkap rekaman paket telemetri fisiologis dan geolokasi korban secara kronologis.
+            Recorded sensor readings and GPS positions from this session.
           </p>
         </div>
         <div className="header-action-group">
-          <button className="btn-secondary" onClick={onExportCSV}>
-            <Download size={16} />
-            <span>Download CSV ({logs.length})</span>
+          <button type="button" className="btn-secondary" onClick={onExportCSV} disabled={logs.length === 0}>
+            <Download size={16} aria-hidden="true" />
+            <span>Export CSV ({logs.length})</span>
           </button>
           <button
+            type="button"
             className="btn-danger-outline"
+            disabled={logs.length === 0}
             onClick={() => {
-              if (window.confirm('Hapus seluruh riwayat log telemetri di sesi ini?')) {
+              if (window.confirm('Clear all recorded telemetry logs from this session?')) {
                 onClearLogs();
+                setSelectedLog(null);
               }
             }}
           >
-            <Trash2 size={16} />
-            <span>Bersihkan Log</span>
+            <Trash2 size={16} aria-hidden="true" />
+            <span>Clear Logs</span>
           </button>
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
       <div className="card history-filter-card">
-        <div className="filter-tabs-group">
-          {filterTabs.map((tab) => (
-            <button
-              key={tab.id}
-              className={`filter-tab-btn ${statusFilter === tab.id ? 'active' : ''}`}
-              onClick={() => {
-                setStatusFilter(tab.id);
-                setPage(1);
-              }}
-            >
-              <span>{tab.label}</span>
-              <span className="tab-count-pill">{tab.count}</span>
-            </button>
-          ))}
+        <div className="filter-tabs-group" role="tablist" aria-label="Filter telemetry by status">
+          {filterTabs.map((tab) => {
+            const active = statusFilter === tab.id;
+            return (
+              <motion.button
+                type="button"
+                role="tab"
+                aria-selected={active}
+                key={tab.id}
+                whileTap={{ scale: 0.96 }}
+                className={`filter-tab-btn ${active ? 'active' : ''}`}
+                style={{ position: 'relative', background: active ? 'transparent' : undefined }}
+                onClick={() => {
+                  setStatusFilter(tab.id);
+                  setPage(1);
+                }}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="historyFilterPill"
+                    transition={SPRING_SNAPPY}
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: '99px',
+                      background: 'var(--primary-deep)',
+                      zIndex: 0,
+                    }}
+                  />
+                )}
+                <span style={{ position: 'relative', zIndex: 1 }}>{tab.label}</span>
+                <span className="tab-count-pill" style={{ position: 'relative', zIndex: 1 }}>{tab.count}</span>
+              </motion.button>
+            );
+          })}
         </div>
 
         <div className="search-input-wrapper">
-          <Search size={16} className="search-icon" />
+          <label htmlFor="history-search" className="sr-only">
+            Search timestamp, packet sequence, or status
+          </label>
+          <Search size={16} className="search-icon" aria-hidden="true" />
           <input
+            id="history-search"
             type="text"
             className="search-input"
-            placeholder="Cari waktu, sequence ID..."
+            placeholder="Search time or packet #..."
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
@@ -113,66 +149,76 @@ export default function HistoryPage({ logs, onClearLogs, onExportCSV }) {
         </div>
       </div>
 
-      {/* Main Table Card */}
       <div className="card table-container-card">
         <div className="table-wrapper">
           <table className="telemetry-table">
             <thead>
               <tr>
-                <th style={{ width: '80px' }}>Seq #</th>
-                <th style={{ width: '110px' }}>Waktu</th>
                 <th style={{ width: '120px' }}>Status</th>
-                <th style={{ width: '100px' }}>Risk Index</th>
-                <th>SpO2</th>
+                <th style={{ width: '95px' }}>Risk</th>
+                <th style={{ width: '105px' }}>Time</th>
+                <th style={{ width: '75px' }}>Seq</th>
+                <th>SpO₂</th>
                 <th>Heart Rate</th>
-                <th>Air Pinggang</th>
-                <th>Air Leher</th>
-                <th>Koordinat GPS</th>
-                <th style={{ textAlign: 'center', width: '90px' }}>Detail</th>
+                <th>Waist Water</th>
+                <th>Neck Water</th>
+                <th>GPS Coordinates</th>
+                <th style={{ textAlign: 'center', width: '80px' }}>Details</th>
               </tr>
             </thead>
             <tbody>
               {paginatedLogs.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="table-empty-cell">
-                    <History size={32} color="var(--text-muted)" style={{ margin: '0 auto 0.75rem' }} />
-                    <p>Tidak ada data telemetri yang cocok dengan filter.</p>
+                    <History size={28} color="var(--text-muted)" style={{ margin: '0 auto 0.6rem' }} aria-hidden="true" />
+                    <p style={{ color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
+                      {logs.length === 0
+                        ? 'No packets recorded yet. Start Demo Sim or connect a DROWNT vest.'
+                        : 'No packets match the current filter or search query.'}
+                    </p>
+                    {logs.length === 0 && onToggleSimulator && (
+                      <button type="button" className="btn btn-primary" onClick={onToggleSimulator}>
+                        <Play size={14} aria-hidden="true" />
+                        <span>Start Demo Sim</span>
+                      </button>
+                    )}
+                    {logs.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={() => {
+                          setStatusFilter('ALL');
+                          setSearchTerm('');
+                        }}
+                      >
+                        Reset Filter
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (
                 paginatedLogs.map((row, idx) => {
                   const isKritis = row.status === 'KRITIS';
                   const isWaspada = row.status === 'WASPADA';
+                  const isExpanded = selectedLog?.seq === row.seq;
                   return (
                     <tr
-                      key={row.seq || idx}
+                      key={`${row.seq}-${idx}`}
                       className={`table-row ${isKritis ? 'row-crit' : isWaspada ? 'row-warn' : ''}`}
-                      onClick={() => setSelectedLog(selectedLog?.seq === row.seq ? null : row)}
+                      onClick={() => setSelectedLog(isExpanded ? null : row)}
                     >
-                      <td className="font-mono">#{row.seq}</td>
-                      <td className="font-mono text-muted">{row.timestamp}</td>
                       <td>
-                        <span
-                          className={`badge ${
-                            isKritis ? 'badge-crit' : isWaspada ? 'badge-warn' : 'badge-safe'
-                          }`}
-                        >
-                          {row.status}
+                        <span className={`badge ${isKritis ? 'badge-crit' : isWaspada ? 'badge-warn' : 'badge-safe'}`}>
+                          {formatStatus(row.status)}
                         </span>
                       </td>
                       <td className="font-mono font-bold">
-                        <span
-                          style={{
-                            color: isKritis
-                              ? 'var(--status-crit)'
-                              : isWaspada
-                              ? 'var(--status-warn)'
-                              : 'var(--primary-emerald)',
-                          }}
-                        >
+                        <span style={{ color: isKritis ? 'var(--status-crit)' : isWaspada ? 'var(--status-warn)' : 'var(--accent-mint)' }}>
                           {row.riskScore}%
                         </span>
                       </td>
+                      <td className="font-mono text-muted">{row.timestamp}</td>
+                      <td className="font-mono">#{row.seq}</td>
                       <td className="font-mono">{row.spo2 > 0 ? `${row.spo2}%` : '--'}</td>
                       <td className="font-mono">{row.heartRate > 0 ? `${row.heartRate} BPM` : '--'}</td>
                       <td className="font-mono">{row.waistWater != null ? `${Number(row.waistWater).toFixed(1)}%` : '--'}</td>
@@ -182,14 +228,16 @@ export default function HistoryPage({ logs, onClearLogs, onExportCSV }) {
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         <button
+                          type="button"
                           className="btn-icon-subtle"
-                          title="Lihat Detail Paket"
+                          aria-label={isExpanded ? `Close packet ${row.seq} details` : `Inspect packet ${row.seq}`}
+                          aria-expanded={isExpanded}
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSelectedLog(selectedLog?.seq === row.seq ? null : row);
+                            setSelectedLog(isExpanded ? null : row);
                           }}
                         >
-                          {selectedLog?.seq === row.seq ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                          {isExpanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
                         </button>
                       </td>
                     </tr>
@@ -200,98 +248,103 @@ export default function HistoryPage({ logs, onClearLogs, onExportCSV }) {
           </table>
         </div>
 
-        {/* Pagination Bar */}
         {totalPages > 1 && (
           <div className="table-pagination-bar">
             <span className="pagination-info">
-              Menampilkan {(page - 1) * rowsPerPage + 1} - {Math.min(page * rowsPerPage, displayLogs.length)} dari {displayLogs.length} paket
+              Showing {(page - 1) * rowsPerPage + 1} to {Math.min(page * rowsPerPage, displayLogs.length)} of {displayLogs.length} packets
             </span>
             <div className="pagination-controls">
-              <button
-                className="btn-pagination"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                Sebelumnya
+              <button type="button" className="btn-pagination" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                Previous
               </button>
               <span className="pagination-current font-mono">
                 {page} / {totalPages}
               </span>
-              <button
-                className="btn-pagination"
-                disabled={page >= totalPages}
-                onClick={() => setPage(page + 1)}
-              >
-                Berikutnya
+              <button type="button" className="btn-pagination" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
+                Next
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Selected Packet Inspection Modal / Drawer */}
-      {selectedLog && (
-        <div className="card packet-detail-card">
-          <div className="detail-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span className="detail-title">Inspeksi Paket #{selectedLog.seq}</span>
-              <span
-                className={`badge ${
-                  selectedLog.status === 'KRITIS'
-                    ? 'badge-crit'
-                    : selectedLog.status === 'WASPADA'
-                    ? 'badge-warn'
-                    : 'badge-safe'
-                }`}
+      <AnimatePresence>
+        {selectedLog && (
+          <motion.section
+            key={`detail-${selectedLog.seq}`}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={SPRING_SNAPPY}
+            aria-label={`Packet ${selectedLog.seq} inspection`}
+            className="card packet-detail-card"
+          >
+            <div className="detail-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <h3 className="detail-title">Packet #{selectedLog.seq} Inspector</h3>
+                <span
+                  className={`badge ${
+                    selectedLog.status === 'KRITIS'
+                      ? 'badge-crit'
+                      : selectedLog.status === 'WASPADA'
+                      ? 'badge-warn'
+                      : 'badge-safe'
+                  }`}
+                >
+                  {formatStatus(selectedLog.status)}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn-icon-subtle"
+                onClick={() => setSelectedLog(null)}
+                aria-label="Close packet inspector"
               >
-                {selectedLog.status}
-              </span>
+                <X size={16} aria-hidden="true" />
+              </button>
             </div>
-            <button className="btn-icon-subtle" onClick={() => setSelectedLog(null)}>
-              ✕
-            </button>
-          </div>
 
-          <div className="detail-grid">
-            <div className="detail-metric">
-              <span className="lbl">Waktu Kedatangan</span>
-              <span className="val font-mono">{selectedLog.timestamp}</span>
+            <div className="detail-grid">
+              <div className="detail-metric">
+                <span className="lbl">Arrival time</span>
+                <span className="val font-mono">{selectedLog.timestamp}</span>
+              </div>
+              <div className="detail-metric">
+                <span className="lbl">Risk index</span>
+                <span className="val font-mono">{selectedLog.riskScore}%</span>
+              </div>
+              <div className="detail-metric">
+                <span className="lbl">Blood oxygen (SpO₂)</span>
+                <span className="val font-mono">{selectedLog.spo2}%</span>
+              </div>
+              <div className="detail-metric">
+                <span className="lbl">Heart rate (PPG)</span>
+                <span className="val font-mono">{selectedLog.heartRate} BPM</span>
+              </div>
+              <div className="detail-metric">
+                <span className="lbl">Waist water sensor</span>
+                <span className="val font-mono">{selectedLog.waistWater}%</span>
+              </div>
+              <div className="detail-metric">
+                <span className="lbl">Neck water sensor</span>
+                <span className="val font-mono">{selectedLog.neckWater}%</span>
+              </div>
+              <div className="detail-metric">
+                <span className="lbl">TinyML probabilities</span>
+                <span className="val font-mono" style={{ fontSize: '0.825rem' }}>
+                  Safe: {(selectedLog.probAman * 100).toFixed(0)}% | Warning: {(selectedLog.probWaspada * 100).toFixed(0)}% | Critical: {(selectedLog.probKritis * 100).toFixed(0)}%
+                </span>
+              </div>
+              <div className="detail-metric">
+                <span className="lbl">GPS position &amp; satellites</span>
+                <span className="val font-mono" style={{ fontSize: '0.825rem' }}>
+                  {selectedLog.latitude?.toFixed(6)}, {selectedLog.longitude?.toFixed(6)} ({selectedLog.satellites || 0} Sats)
+                </span>
+              </div>
             </div>
-            <div className="detail-metric">
-              <span className="lbl">Index Bahaya (Risk Score)</span>
-              <span className="val font-mono">{selectedLog.riskScore}%</span>
-            </div>
-            <div className="detail-metric">
-              <span className="lbl">SpO2 Oksigen Darah</span>
-              <span className="val font-mono">{selectedLog.spo2}%</span>
-            </div>
-            <div className="detail-metric">
-              <span className="lbl">Detak Jantung (PPG)</span>
-              <span className="val font-mono">{selectedLog.heartRate} BPM</span>
-            </div>
-            <div className="detail-metric">
-              <span className="lbl">Level Air Pinggang</span>
-              <span className="val font-mono">{selectedLog.waistWater}%</span>
-            </div>
-            <div className="detail-metric">
-              <span className="lbl">Level Air Leher</span>
-              <span className="val font-mono">{selectedLog.neckWater}%</span>
-            </div>
-            <div className="detail-metric">
-              <span className="lbl">Probabilitas TinyML</span>
-              <span className="val font-mono" style={{ fontSize: '0.85rem' }}>
-                Aman: {(selectedLog.probAman * 100).toFixed(0)}% | Waspada: {(selectedLog.probWaspada * 100).toFixed(0)}% | Kritis: {(selectedLog.probKritis * 100).toFixed(0)}%
-              </span>
-            </div>
-            <div className="detail-metric">
-              <span className="lbl">Koordinat & Satelit GPS</span>
-              <span className="val font-mono" style={{ fontSize: '0.85rem' }}>
-                {selectedLog.latitude?.toFixed(6)}, {selectedLog.longitude?.toFixed(6)} ({selectedLog.satellites || 0} Sats)
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
+          </motion.section>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

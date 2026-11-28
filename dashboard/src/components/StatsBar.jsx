@@ -1,167 +1,93 @@
 import React from 'react';
-import { 
-  Heart, 
-  Wind, 
-  Droplets, 
-  AlertTriangle, 
-  ShieldCheck, 
-  Waves
+import { motion } from 'motion/react';
+import {
+  ShieldCheck,
+  AlertTriangle,
+  Radio,
+  Wind,
+  Heart
 } from 'lucide-react';
+import { CARD_STAGGER, SPRING_SNAPPY } from '../motionPresets';
 
-export default function StatsBar({ telemetry }) {
-  const isKritis = telemetry.status === 'KRITIS' || telemetry.isSubmerged;
-  const isWaspada = telemetry.status === 'WASPADA' && !isKritis;
+export default function StatsBar({ telemetry, isLive, thresholds }) {
+  const neckLimit = thresholds?.neckThreshold ?? 30;
+  const hypoxiaLimit = thresholds?.hypoxiaThreshold ?? 88;
+  const tachyLimit = thresholds?.tachyThreshold ?? 130;
 
-  const statusBadgeClass = isKritis 
-    ? 'badge badge-crit' 
-    : isWaspada 
-    ? 'badge badge-warn' 
-    : 'badge badge-safe';
+  const waistPct = Number(telemetry.waistWater || 0);
+  const neckPct = Number(telemetry.neckWater || 0);
+  const isSubmerged = isLive && (telemetry.isSubmerged || neckPct >= neckLimit);
+  const isHypoxia = isLive && telemetry.spo2 > 0 && telemetry.spo2 < hypoxiaLimit;
+  const isKritis = isLive && (telemetry.status === 'KRITIS' || isSubmerged || isHypoxia);
+  const isWaspada = isLive && !isKritis && (telemetry.status === 'WASPADA' || waistPct > 30);
 
-  // Warna aksen untuk SpO2
-  const spo2Color = telemetry.spo2 < 85 
-    ? 'var(--status-crit-bright)' 
-    : telemetry.spo2 < 92 
-    ? 'var(--status-warn)' 
-    : 'var(--accent-mint)';
-
-  const waistPct = telemetry.waistWater || 0;
-  const neckPct = telemetry.neckWater || 0;
-  const isSubmerged = telemetry.isSubmerged || (waistPct > 50 && neckPct > 50);
+  const solidClass = isKritis ? 'tile-solid-crit' : isWaspada ? 'tile-solid-warn' : 'tile-solid-safe';
+  const statusWord = !isLive ? 'Standby' : isKritis ? 'Critical' : isWaspada ? 'Warning' : 'Safe';
 
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-      gap: '1rem'
-    }}>
-      {/* 1. DROWNING STATUS & RISK SCORE */}
-      <div className="card" style={{
-        borderColor: isKritis ? 'var(--status-crit-border)' : isWaspada ? 'var(--status-warn-border)' : 'var(--border-subtle)',
-        boxShadow: isKritis ? 'var(--shadow-glow-crit)' : 'var(--shadow-sm)'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Drowning Risk Level
-          </span>
-          <span className={statusBadgeClass}>
-            {isKritis ? <AlertTriangle size={12} /> : <ShieldCheck size={12} />}
-            {isKritis ? 'KRITIS' : telemetry.status}
-          </span>
+    <section aria-label="Primary vital summary" className="kpi-trio">
+      <motion.div
+        {...CARD_STAGGER(0)}
+        whileHover={{ y: -3 }}
+        transition={SPRING_SNAPPY}
+        className={`kpi-tile ${solidClass}`}
+      >
+        <div>
+          <div className="kpi-label">Risk ({telemetry.id})</div>
+          <div className="kpi-value font-mono">{isLive ? `${telemetry.riskScore}%` : '--'}</div>
+          <div className="kpi-sub">{statusWord}</div>
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-          <span className="font-mono" style={{
-            fontSize: '1.85rem',
-            fontWeight: 700,
-            color: isKritis ? 'var(--status-crit-bright)' : isWaspada ? 'var(--status-warn)' : 'var(--accent-mint)'
-          }}>
-            {telemetry.riskScore}%
-          </span>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Index Bahaya</span>
+        <div className="kpi-icon-circle" style={{ background: 'rgba(255,255,255,0.18)', color: '#FFFFFF' }}>
+          {!isLive ? (
+            <Radio size={22} aria-hidden="true" />
+          ) : isKritis ? (
+            <AlertTriangle size={22} aria-hidden="true" />
+          ) : (
+            <ShieldCheck size={22} aria-hidden="true" />
+          )}
         </div>
+      </motion.div>
 
-        {/* Progress Bar */}
-        <div style={{
-          width: '100%',
-          height: '6px',
-          background: 'var(--border-subtle)',
-          borderRadius: '3px',
-          marginTop: '0.65rem',
-          overflow: 'hidden'
-        }}>
-          <div style={{
-            width: `${Math.min(100, Math.max(5, telemetry.riskScore))}%`,
-            height: '100%',
-            background: isKritis ? 'var(--status-crit)' : isWaspada ? 'var(--status-warn)' : 'var(--primary-emerald)',
-            transition: 'width 0.4s ease, background-color 0.3s ease'
-          }} />
-        </div>
-      </div>
-
-      {/* 2. SpO2 OXYGEN SATURATION */}
-      <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Oxygen (SpO2)
-          </span>
-          <Wind size={16} color="var(--primary-sage)" />
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.35rem' }}>
-          <span className="font-mono" style={{ fontSize: '1.85rem', fontWeight: 700, color: telemetry.spo2 === 0 ? 'var(--text-muted)' : spo2Color }}>
-            {telemetry.spo2 === 0 ? '--' : telemetry.spo2}
-          </span>
-          <span style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-muted)' }}>%</span>
-        </div>
-
-        <p style={{ fontSize: '0.75rem', color: telemetry.spo2 === 0 ? 'var(--text-muted)' : telemetry.spo2 < 88 ? 'var(--status-crit-bright)' : 'var(--primary-sage)', marginTop: '0.35rem' }}>
-          {telemetry.spo2 === 0 ? 'Menunggu Jari Menempel...' : telemetry.spo2 >= 95 ? 'Normal Perfusion' : telemetry.spo2 >= 90 ? 'Mild Hypoxia' : 'Critical Hypoxia Alert'}
-        </p>
-      </div>
-
-      {/* 3. HEART RATE */}
-      <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Heart Rate (PPG)
-          </span>
-          <Heart size={16} color="var(--primary-sage)" style={{ animation: telemetry.heartRate > 0 ? 'pulse-radar 1.2s infinite' : 'none' }} />
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.35rem' }}>
-          <span className="font-mono" style={{ fontSize: '1.85rem', fontWeight: 700, color: telemetry.heartRate === 0 ? 'var(--text-muted)' : 'var(--text-primary)' }}>
-            {telemetry.heartRate === 0 ? '--' : telemetry.heartRate}
-          </span>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>BPM</span>
-        </div>
-
-        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-          {telemetry.heartRate === 0 ? 'Mencari Denyut Nadi...' : telemetry.heartRate > 120 ? 'Tachycardia (Stress)' : telemetry.heartRate < 50 ? 'Bradycardia (Submersion)' : 'Sinus Rhythm Normal'}
-        </p>
-      </div>
-
-      {/* 4. DUAL WATER DETECTION (PINGGANG & LEHER) */}
-      <div className="card" style={{
-        borderColor: isSubmerged ? 'var(--status-crit-border)' : waistPct > 30 ? 'var(--status-warn-border)' : 'var(--border-subtle)',
-        boxShadow: isSubmerged ? 'var(--shadow-glow-crit)' : 'var(--shadow-sm)'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Dual Water Sensors
-          </span>
-          <span className={`badge ${isSubmerged ? 'badge-crit' : waistPct > 30 ? 'badge-warn' : 'badge-neutral'}`} style={{ fontSize: '0.675rem' }}>
-            <Droplets size={11} />
-            {isSubmerged ? 'TENGGELAM TOTAL!' : waistPct > 30 ? 'Mengapung / Berenang' : 'Kering di Darat'}
-          </span>
-        </div>
-
-        {/* Level Pinggang */}
-        <div style={{ marginTop: '0.4rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.2rem' }}>
-            <span>Sensor Pinggang:</span>
-            <strong className="font-mono" style={{ color: waistPct > 30 ? 'var(--status-warn)' : 'var(--text-muted)' }}>
-              {waistPct}% ({waistPct > 30 ? 'Terendam Air' : 'Kering'})
-            </strong>
+      <motion.div
+        {...CARD_STAGGER(1)}
+        whileHover={{ y: -3 }}
+        transition={SPRING_SNAPPY}
+        className="kpi-tile"
+      >
+        <div>
+          <div className="kpi-label">SpO₂</div>
+          <div className="kpi-value font-mono" style={{ color: telemetry.spo2 > 0 && telemetry.spo2 < hypoxiaLimit ? 'var(--status-crit)' : 'var(--text-primary)' }}>
+            {telemetry.spo2 > 0 ? `${telemetry.spo2}%` : '--'}
           </div>
-          <div style={{ width: '100%', height: '5px', background: 'var(--border-subtle)', borderRadius: '3px', overflow: 'hidden' }}>
-            <div style={{ width: `${waistPct}%`, height: '100%', background: waistPct > 50 ? 'var(--status-crit-bright)' : waistPct > 20 ? 'var(--status-warn)' : 'var(--primary-emerald)', transition: 'width 0.3s' }} />
+          <div className="kpi-sub">
+            {telemetry.spo2 === 0 ? 'No reading' : telemetry.spo2 < hypoxiaLimit ? 'Low' : 'Normal'}
           </div>
         </div>
+        <div className="kpi-icon-circle" style={{ background: 'var(--status-safe-bg)', color: 'var(--status-safe)' }}>
+          <Wind size={22} aria-hidden="true" />
+        </div>
+      </motion.div>
 
-        {/* Level Leher */}
-        <div style={{ marginTop: '0.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.2rem' }}>
-            <span>Sensor Leher:</span>
-            <strong className="font-mono" style={{ color: neckPct > 30 ? 'var(--status-crit-bright)' : 'var(--text-muted)' }}>
-              {neckPct}% ({neckPct > 30 ? 'BAHAYA TERENDAM' : 'Aman'})
-            </strong>
+      <motion.div
+        {...CARD_STAGGER(2)}
+        whileHover={{ y: -3 }}
+        transition={SPRING_SNAPPY}
+        className="kpi-tile"
+      >
+        <div>
+          <div className="kpi-label">Heart Rate</div>
+          <div className="kpi-value font-mono">
+            {telemetry.heartRate > 0 ? telemetry.heartRate : '--'}
+            <span style={{ fontSize: '0.85rem', fontWeight: 500, marginLeft: '4px', color: 'var(--text-muted)' }}>BPM</span>
           </div>
-          <div style={{ width: '100%', height: '5px', background: 'var(--border-subtle)', borderRadius: '3px', overflow: 'hidden' }}>
-            <div style={{ width: `${neckPct}%`, height: '100%', background: neckPct > 30 ? 'var(--status-crit-bright)' : 'var(--primary-emerald)', transition: 'width 0.3s' }} />
+          <div className="kpi-sub">
+            {telemetry.heartRate === 0 ? 'No reading' : telemetry.heartRate > tachyLimit ? 'High' : telemetry.heartRate < 50 ? 'Low' : 'Normal'}
           </div>
         </div>
-      </div>
-    </div>
+        <div className="kpi-icon-circle" style={{ background: 'var(--accent-orange-soft)', color: 'var(--accent-orange-dark)' }}>
+          <Heart size={22} aria-hidden="true" />
+        </div>
+      </motion.div>
+    </section>
   );
 }

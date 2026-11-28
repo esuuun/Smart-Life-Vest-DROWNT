@@ -1,33 +1,19 @@
 import React from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Menu,
-  Radio,
-  Usb,
-  Bluetooth,
-  Volume2,
-  VolumeX,
   Download,
-  Play,
-  Square,
   Sun,
   Moon,
-  AlertTriangle,
-  ChevronRight,
-  ShieldAlert
+  AlertTriangle
 } from 'lucide-react';
+import { SPRING_SNAPPY } from '../motionPresets';
 
 export default function Header({
   activePage,
   onToggleMobileSidebar,
   connectionState,
-  onConnectSerial,
-  onDisconnectSerial,
-  onConnectBLE,
-  onDisconnectBLE,
   isSimulatorActive,
-  onToggleSimulator,
-  isMuted,
-  onToggleMute,
   onExportCSV,
   currentStatus,
   packetCount,
@@ -35,161 +21,106 @@ export default function Header({
   onToggleTheme
 }) {
   const isKritis = currentStatus === 'KRITIS';
-  const isWaspada = currentStatus === 'WASPADA';
 
   const pageNames = {
-    overview: 'Mission Overview',
-    reports: 'SAR Incident Report',
-    history: 'Telemetry History & Records',
-    devices: 'Hardware & Sensor Diagnostics',
-    settings: 'System & SAR Settings',
+    overview: 'Monitor',
+    reports: 'Reports',
+    history: 'History',
+    devices: 'Hardware & Sensors',
+    settings: 'Settings',
   };
-
-  const currentPageTitle = pageNames[activePage] || 'Command Center';
 
   return (
     <>
-      {/* Top Banner Critical Emergency Alert (if victim is submerged) */}
-      {isKritis && (
-        <div className="emergency-alert-banner">
-          <div className="banner-content">
-            <AlertTriangle size={18} className="banner-alert-icon" />
-            <span className="banner-text">
-              <strong>PERINGATAN KRITIS:</strong> KORBAN TENGGELAM TERDETEKSI! SENSOR AIR LEHER AKTIF & DESATURASI HIPOKSIA!
-            </span>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {isKritis && (
+          <motion.div
+            key="emergency-banner"
+            initial={{ opacity: 0, y: -14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -14 }}
+            transition={SPRING_SNAPPY}
+            className="emergency-alert-banner"
+            role="alert"
+          >
+            <div className="banner-content">
+              <AlertTriangle size={18} aria-hidden="true" />
+              <span>
+                <strong>Emergency:</strong> Neck water sensor triggered or SpO₂ dropped below safe limit.
+              </span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <header className="topbar-container">
-        {/* Left Section: Mobile Menu Trigger + Breadcrumb */}
         <div className="topbar-left">
-          <button
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
             className="mobile-menu-btn"
             onClick={onToggleMobileSidebar}
-            aria-label="Buka Menu Navigasi"
+            aria-label="Open navigation menu"
           >
-            <Menu size={20} />
-          </button>
-
-          <div className="topbar-breadcrumb">
-            <span className="breadcrumb-root">DROWNT SAR</span>
-            <ChevronRight size={14} className="breadcrumb-sep" />
-            <span className="breadcrumb-current">{currentPageTitle}</span>
-          </div>
+            <Menu size={18} aria-hidden="true" />
+            <span>Menu</span>
+          </motion.button>
+          <motion.h1
+            key={activePage}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="topbar-page-title"
+          >
+            {pageNames[activePage] || 'Monitor'}
+          </motion.h1>
         </div>
 
-        {/* Center: Live Source & Packet Status Indicator */}
-        <div className="topbar-center">
-          <div className="connection-pill">
+        <div className="topbar-right">
+          <div className="status-pill-top">
             <span
-              className={`connection-dot ${
-                connectionState.connected
-                  ? 'dot-live'
-                  : isSimulatorActive
-                  ? 'dot-sim'
-                  : 'dot-idle'
-              }`}
+              className={`status-dot ${connectionState.connected ? 'is-live' : isSimulatorActive ? 'is-sim' : ''}`}
+              aria-hidden="true"
             />
-            <span className="connection-source-text">
+            <span>
               {connectionState.connected
                 ? connectionState.ble
-                  ? 'ESP32 BLE Wireless'
-                  : 'ESP32 USB Serial'
+                  ? 'BLE'
+                  : 'USB'
                 : isSimulatorActive
-                ? 'SAR SIMULATOR'
-                : 'OFFLINE / STANDBY'}
+                ? 'Simulation'
+                : 'Standby'}
             </span>
-            <span className="connection-divider">|</span>
-            <span className="connection-packets font-mono">
-              {packetCount} pkts
+            <span className="font-mono" style={{ opacity: 0.75 }}>
+              {packetCount} pkt
             </span>
           </div>
-        </div>
 
-        {/* Right Section: Quick Action Controls */}
-        <div className="topbar-right">
-          {/* Simulator Toggle */}
-          <button
-            onClick={onToggleSimulator}
-            className={`btn-action ${isSimulatorActive ? 'btn-active-sim' : 'btn-subtle'}`}
-            title="Nyalakan/matikan generator skenario darurat"
-          >
-            {isSimulatorActive ? <Square size={15} /> : <Play size={15} />}
-            <span className="btn-label">{isSimulatorActive ? 'Stop Sim' : 'Demo Sim'}</span>
-          </button>
-
-          {/* Web Serial (USB) */}
-          {connectionState.connected && !connectionState.ble ? (
-            <button
-              onClick={onDisconnectSerial}
-              className="btn-action btn-danger-subtle"
-              title="Putus koneksi USB Serial"
-            >
-              <Usb size={15} />
-              <span className="btn-label">Putus USB</span>
-            </button>
-          ) : !connectionState.connected ? (
-            <button
-              onClick={onConnectSerial}
-              className="btn-action btn-subtle"
-              title="Hubungkan via kabel USB"
-            >
-              <Usb size={15} />
-              <span className="btn-label">USB</span>
-            </button>
-          ) : null}
-
-          {/* Web Bluetooth (BLE) */}
-          {connectionState.connected && connectionState.ble ? (
-            <button
-              onClick={onDisconnectBLE}
-              className="btn-action btn-danger-subtle"
-              title="Putus koneksi Bluetooth BLE"
-            >
-              <Bluetooth size={15} />
-              <span className="btn-label">Putus BLE</span>
-            </button>
-          ) : !connectionState.connected ? (
-            <button
-              onClick={onConnectBLE}
-              className="btn-action btn-subtle"
-              title="Hubungkan tanpa kabel lewat Bluetooth BLE"
-            >
-              <Bluetooth size={15} />
-              <span className="btn-label">BLE</span>
-            </button>
-          ) : null}
-
-          {/* Audio Alarm Siren Mute Toggle */}
-          <button
-            onClick={onToggleMute}
-            className={`btn-icon ${isMuted ? 'icon-muted' : 'icon-active'}`}
-            title={isMuted ? 'Bunyikan Alarm Sirine' : 'Bisukan Alarm Sirine'}
-            aria-label="Toggle Audio Alarm"
-          >
-            {!isMuted ? <Volume2 size={16} /> : <VolumeX size={16} />}
-          </button>
-
-          {/* Theme Toggle */}
-          <button
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.93 }}
+            transition={SPRING_SNAPPY}
             onClick={onToggleTheme}
-            className="btn-icon btn-theme"
-            title={`Ganti ke mode ${theme === 'dark' ? 'terang' : 'gelap'}`}
-            aria-label="Toggle Dark/Light Mode"
+            className="icon-btn"
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
+            {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+          </motion.button>
 
-          {/* Quick Export CSV */}
-          <button
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.93 }}
+            transition={SPRING_SNAPPY}
             onClick={onExportCSV}
-            className="btn-icon btn-export"
-            title="Download Rekaman Telemetri CSV"
-            aria-label="Export CSV"
+            className="icon-btn"
+            title="Download CSV"
+            aria-label="Download CSV data"
           >
-            <Download size={16} />
-          </button>
+            <Download size={17} aria-hidden="true" />
+          </motion.button>
         </div>
       </header>
     </>
