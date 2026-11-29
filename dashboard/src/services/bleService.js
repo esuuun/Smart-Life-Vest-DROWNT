@@ -26,12 +26,9 @@ class BLEService {
     try {
       onStatusChange({ connecting: true });
 
-      // Request device dengan nama prefix LifeVest atau DROWNT (Hub)
+      // Tampilkan semua perangkat BLE agar tidak terfilter oleh Windows scan-response bug
       this.device = await navigator.bluetooth.requestDevice({
-        filters: [
-          { namePrefix: 'LifeVest' },
-          { namePrefix: 'DROWNT' }
-        ],
+        acceptAllDevices: true,
         optionalServices: [SVC_UUID, 0x180D]
       });
 
