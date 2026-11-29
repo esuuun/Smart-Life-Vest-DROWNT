@@ -18,7 +18,6 @@ import {
 import StatsBar from './StatsBar';
 import SignalCharts from './SignalCharts';
 import LiveMap from './LiveMap';
-import PingerPanel from './PingerPanel';
 import { CARD_STAGGER, SPRING_GENTLE, SPRING_SNAPPY } from '../motionPresets';
 
 function RadialRing({ value, label, color, sub }) {
@@ -108,7 +107,6 @@ export default function OverviewPage({
   const recentLogs = logs.slice(-5).reverse();
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
     <div className="workspace-grid">
       <div className="workspace-main">
         <StatsBar telemetry={telemetry} isLive={isLive} thresholds={thresholds} />
@@ -320,19 +318,6 @@ export default function OverviewPage({
           )}
         </motion.section>
       </aside>
-    </div>
-
-      <motion.div {...CARD_STAGGER(5)}>
-        <PingerPanel
-          telemetry={{
-            submerged: Boolean(telemetry?.isSubmerged || neckPct >= neckLimit),
-            loraOk: Boolean(connectionState?.connected),
-            lat: telemetry?.latitude,
-            lon: telemetry?.longitude,
-            fixTime: Date.now(),
-          }}
-        />
-      </motion.div>
     </div>
   );
 }
