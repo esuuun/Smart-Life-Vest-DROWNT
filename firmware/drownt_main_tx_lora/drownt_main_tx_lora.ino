@@ -29,8 +29,8 @@
    PIN (ESP32 Dev Module)
      MAX30102      SDA 21, SCL 22
      GPS NEO-6M    RX 16 (ke TX GPS), TX 17 (ke RX GPS)
-     Sensor air    Pinggang 26, Leher 27
-     LoRa SX1278   SCK 18, MISO 19, MOSI 23, NSS 14, RST 5, DIO0 4
+     Sensor air    Pinggang 25, Leher 27
+     LoRa SX1278   SCK 18, MISO 19, MOSI 23, NSS 33, RST 5, DIO0 4
 
    LIBRARY (Library Manager)
      - SparkFun MAX3010x Pulse and Proximity Sensor Library
@@ -52,8 +52,8 @@
 /* ============================================================================
    PENGATURAN UTAMA
    ============================================================================ */
-#define PAKAI_PINGER          0       // 0 = mati (tanpa piezo), 1 = aktif (TC4427 di GPIO 25)
-#define PIN_PINGER            25      // Pin driver transducer jika PAKAI_PINGER = 1
+#define PAKAI_PINGER          0       // 0 = mati (tanpa piezo), 1 = aktif (TC4427 di GPIO 32)
+#define PIN_PINGER            32      // Pin driver transducer jika PAKAI_PINGER = 1
 
 #define DEVICE_ID             "VEST-01"
 #define BLE_DEVICE_NAME       "LifeVest-01"
@@ -70,14 +70,14 @@
 #define GPS_BAUD              9600
 
 // Pin Sensor Air (ADC)
-#define PIN_WATER_WAIST       26
+#define PIN_WATER_WAIST       25
 #define PIN_WATER_NECK        27
 
 // Pin LoRa SX1278 (VSPI ESP32)
 #define LORA_SCK              18
 #define LORA_MISO             19
 #define LORA_MOSI             23
-#define LORA_SS               14
+#define LORA_SS               33
 #define LORA_RST              5
 #define LORA_DIO0             4
 
@@ -944,7 +944,7 @@ void setup() {
     LoRa.setSPIFrequency(1E6); // 1 MHz SPI agar anti korup di kabel jumper breadboard
     LoRa.setPins(LORA_SS, LORA_RST, LORA_DIO0);
     if (!LoRa.begin(LORA_FREQ)) {
-        Serial.println("GAGAL! Cek kabel SPI LoRa (SCK=18, MISO=19, MOSI=23, NSS=14, RST=5, DIO0=4).");
+        Serial.println("GAGAL! Cek kabel SPI LoRa (SCK=18, MISO=19, MOSI=23, NSS=33, RST=5, DIO0=4).");
         loraReady = false;
     } else {
         LoRa.setSyncWord(LORA_SYNC_WORD);
