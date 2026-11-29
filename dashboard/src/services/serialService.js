@@ -31,30 +31,36 @@ class SerialService {
 
       const textDecoder = new TextDecoderStream();
       this.readableStreamClosed = this.port.readable.pipeTo(textDecoder.writable);
-      const reader = textDecoder.readable.getReader();
-      this.reader = reader;
+      this.reader = textDecoder.readable.getReader();
 
-      let lineBuffer = '';
+      // Jalankan read loop secara non-blocking agar connect() langsung selesai
+      this.startReadLoop(onDataReceived, onStatusChange);
+    } catch (err) {
+      onStatusChange({ connected: false, error: err.message });
+      throw err;
+    }
+  }
 
-      while (this.keepReading) {
-        const { value, done } = await reader.read();
+  async startReadLoop(onDataReceived, onStatusChange) {
+    let lineBuffer = '';
+    try {
+      while (this.keepReading && this.reader) {
+        const { value, done } = await this.reader.read();
         if (done) break;
         if (value) {
           lineBuffer += value;
           const lines = lineBuffer.split('\n');
-          lineBuffer = lines.pop(); // Sisa potongan kalimat yang belum selesai
+          lineBuffer = lines.pop();
 
           for (const line of lines) {
             const trimmed = line.trim();
             if (!trimmed) continue;
-            
-            // Coba parse format JSON yang dikirimkan ESP32
+
             try {
               if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
                 const parsed = JSON.parse(trimmed);
                 onDataReceived(this.normalizeTelemetry(parsed));
               } else if (trimmed.includes('[TELEMETRY]')) {
-                // Alternatif parse log text
                 console.log('ESP32 Log:', trimmed);
               }
             } catch (err) {
@@ -64,8 +70,10 @@ class SerialService {
         }
       }
     } catch (err) {
-      onStatusChange({ connected: false, error: err.message });
-      throw err;
+      if (this.keepReading) {
+        console.warn('Serial read loop ended:', err);
+        onStatusChange({ connected: false, error: err.message });
+      }
     }
   }
 

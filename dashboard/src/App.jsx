@@ -96,7 +96,7 @@ export default function App() {
 
   // Siapkan elemen Audio untuk alarm.mp4
   useEffect(() => {
-    const audio = new Audio('/alarm.mp4');
+    const audio = new Audio(`${import.meta.env.BASE_URL}alarm.mp4`);
     audio.loop = true;
     alarmAudioRef.current = audio;
 
