@@ -88,23 +88,29 @@ class SerialService {
 
   // Menyeragamkan format data dari hardware atau simulator
   normalizeTelemetry(data) {
+    const rawLat = data.gps?.lat ?? data.lat ?? data.latitude;
+    const rawLng = data.gps?.lng ?? data.lng ?? data.lon ?? data.longitude;
+    const hasValidGps = Number.isFinite(Number(rawLat)) && Number.isFinite(Number(rawLng)) && (Number(rawLat) !== 0 || Number(rawLng) !== 0);
+
     return {
       id: data.id || 'VEST-01',
       seq: data.seq || 0,
       timestamp: new Date().toLocaleTimeString(),
-      status: data.status || (data.predictedClass === 2 ? 'KRITIS' : data.predictedClass === 1 ? 'WASPADA' : 'AMAN'),
-      riskScore: data.risk ?? data.riskScore ?? 0,
-      spo2: Number(data.vit?.spo2 ?? data.spo2 ?? 0),
-      heartRate: Number(data.vit?.hr ?? data.heartRate ?? 0),
-      waistWater: Number(data.vit?.w_waist ?? data.waistWater ?? (data.vit?.water ? 100 : 0)),
-      neckWater: Number(data.vit?.w_neck ?? data.neckWater ?? (data.vit?.sub ? 100 : 0)),
-      isSubmerged: Boolean(data.vit?.sub ?? data.isSubmerged ?? false),
+      status: data.status || data.st || (data.predictedClass === 2 ? 'KRITIS' : data.predictedClass === 1 ? 'WASPADA' : 'AMAN'),
+      riskScore: data.risk ?? data.rk ?? data.riskScore ?? 0,
+      spo2: Number(data.vit?.spo2 ?? data.sp ?? data.spo2 ?? 0),
+      heartRate: Number(data.vit?.hr ?? data.hr ?? data.heartRate ?? 0),
+      waistWater: Number(data.vit?.w_waist ?? data.ww ?? data.waistWater ?? (data.vit?.water ? 100 : 0)),
+      neckWater: Number(data.vit?.w_neck ?? data.wn ?? data.neckWater ?? (data.vit?.sub ? 100 : 0)),
+      isSubmerged: Boolean(data.vit?.sub ?? data.submerged ?? data.sub ?? data.isSubmerged ?? false),
       inWater: Boolean(data.vit?.water ?? data.inWater ?? false),
       pitch: Number(data.pitch ?? 0),
       roll: Number(data.roll ?? 0),
-      latitude: Number(data.gps?.lat ?? data.latitude ?? -6.3627),
-      longitude: Number(data.gps?.lng ?? data.longitude ?? 106.8272),
-      satellites: Number(data.gps?.sat ?? data.satellites ?? 8),
+      latitude: hasValidGps ? Number(rawLat) : -6.3627,
+      longitude: hasValidGps ? Number(rawLng) : 106.8272,
+      satellites: Number(data.gps?.sat ?? data.sat ?? data.satellites ?? 0),
+      rssi: data.rssi != null ? Number(data.rssi) : null,
+      snr: data.snr != null ? Number(data.snr) : null,
       probAman: Number(data.probAman ?? (data.status === 'AMAN' ? 0.92 : 0.05)),
       probWaspada: Number(data.probWaspada ?? (data.status === 'WASPADA' ? 0.85 : 0.10)),
       probKritis: Number(data.probKritis ?? (data.status === 'KRITIS' ? 0.95 : 0.03)),

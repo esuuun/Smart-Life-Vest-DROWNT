@@ -26,9 +26,12 @@ class BLEService {
     try {
       onStatusChange({ connecting: true });
 
-      // Request device dengan nama prefix LifeVest
+      // Request device dengan nama prefix LifeVest atau DROWNT (Hub)
       this.device = await navigator.bluetooth.requestDevice({
-        filters: [{ namePrefix: 'LifeVest' }],
+        filters: [
+          { namePrefix: 'LifeVest' },
+          { namePrefix: 'DROWNT' }
+        ],
         optionalServices: [SVC_UUID, 0x180D]
       });
 
@@ -72,6 +75,10 @@ class BLEService {
   }
 
   normalizeTelemetry(data) {
+    const rawLat = data.gps?.lat ?? data.lat ?? data.latitude;
+    const rawLng = data.gps?.lng ?? data.lng ?? data.lon ?? data.longitude;
+    const hasValidGps = Number.isFinite(Number(rawLat)) && Number.isFinite(Number(rawLng)) && (Number(rawLat) !== 0 || Number(rawLng) !== 0);
+
     return {
       id: data.id || 'VEST-01',
       seq: data.seq || 0,
@@ -82,11 +89,13 @@ class BLEService {
       heartRate: Number(data.vit?.hr ?? data.hr ?? data.heartRate ?? 0),
       waistWater: Number(data.vit?.w_waist ?? data.ww ?? data.waistWater ?? 0),
       neckWater: Number(data.vit?.w_neck ?? data.wn ?? data.neckWater ?? 0),
-      isSubmerged: Boolean(data.vit?.sub ?? data.sub ?? data.isSubmerged ?? false),
+      isSubmerged: Boolean(data.vit?.sub ?? data.submerged ?? data.sub ?? data.isSubmerged ?? false),
       inWater: Boolean(data.vit?.water ?? data.inWater ?? false),
-      latitude: Number(data.gps?.lat ?? data.lat ?? data.latitude ?? -6.3627),
-      longitude: Number(data.gps?.lng ?? data.lon ?? data.longitude ?? 106.8272),
+      latitude: hasValidGps ? Number(rawLat) : -6.3627,
+      longitude: hasValidGps ? Number(rawLng) : 106.8272,
       satellites: Number(data.gps?.sat ?? data.sat ?? data.satellites ?? 0),
+      rssi: data.rssi != null ? Number(data.rssi) : null,
+      snr: data.snr != null ? Number(data.snr) : null,
       probAman: Number(data.probAman ?? (data.status === 'AMAN' ? 0.92 : 0.05)),
       probWaspada: Number(data.probWaspada ?? (data.status === 'WASPADA' ? 0.85 : 0.10)),
       probKritis: Number(data.probKritis ?? (data.status === 'KRITIS' ? 0.95 : 0.03)),
