@@ -61,7 +61,7 @@ export default function App() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const [telemetry, setTelemetry] = useState(initialTelemetry);
-  const [breadcrumbs, setBreadcrumbs] = useState([[-6.3627, 106.8272]]);
+  const [breadcrumbs, setBreadcrumbs] = useState([]);
   const [logs, setLogs] = useState([]);
   const [connectionState, setConnectionState] = useState({ connected: false });
   const [isSimulatorActive, setIsSimulatorActive] = useState(false);
@@ -158,11 +158,18 @@ export default function App() {
   const handleDataReceived = (newData) => {
     setTelemetry(newData);
 
-    // Tambahkan titik breadcrumb jika koordinat valid
-    if (newData.latitude && newData.longitude) {
+    // Tambahkan titik breadcrumb hanya jika GPS sudah lock (satellites > 0) dan bukan lonjakan besar
+    if (newData.latitude && newData.longitude && newData.satellites > 0) {
       setBreadcrumbs((prev) => {
         const last = prev[prev.length - 1];
-        if (!last || Math.abs(last[0] - newData.latitude) > 0.00002 || Math.abs(last[1] - newData.longitude) > 0.00002) {
+        if (!last) return [[newData.latitude, newData.longitude]];
+        const dLat = Math.abs(last[0] - newData.latitude);
+        const dLng = Math.abs(last[1] - newData.longitude);
+        // Reset trail jika lonjakan > ~300m (misal ganti lokasi uji / baru lock GPS)
+        if (dLat > 0.003 || dLng > 0.003) {
+          return [[newData.latitude, newData.longitude]];
+        }
+        if (dLat > 0.00002 || dLng > 0.00002) {
           return [...prev.slice(-100), [newData.latitude, newData.longitude]];
         }
         return prev;
