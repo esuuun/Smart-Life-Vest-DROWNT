@@ -5,12 +5,15 @@ import {
   Download,
   Sun,
   Moon,
-  AlertTriangle
+  AlertTriangle,
+  ArrowLeft
 } from 'lucide-react';
 import { SPRING_SNAPPY } from '../motionPresets';
 
 export default function Header({
   activePage,
+  selectedVestId,
+  onBackToFleet,
   onToggleMobileSidebar,
   connectionState,
   isSimulatorActive,
@@ -23,7 +26,7 @@ export default function Header({
   const isKritis = currentStatus === 'KRITIS';
 
   const pageNames = {
-    overview: 'Monitor',
+    overview: selectedVestId ? `Monitor · ${selectedVestId}` : 'Life Vests',
     reports: 'Reports',
     history: 'History',
     devices: 'Hardware & Sensors',
@@ -65,14 +68,30 @@ export default function Header({
             <Menu size={18} aria-hidden="true" />
             <span>Menu</span>
           </motion.button>
+          {activePage === 'overview' && selectedVestId && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              whileHover={{ x: -2 }}
+              whileTap={{ scale: 0.95 }}
+              transition={SPRING_SNAPPY}
+              className="btn-back-fleet"
+              onClick={onBackToFleet}
+              aria-label="Back to all life vests"
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              <span>Vests</span>
+            </motion.button>
+          )}
           <motion.h1
-            key={activePage}
+            key={`${activePage}-${selectedVestId || 'fleet'}`}
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
             className="topbar-page-title"
           >
-            {pageNames[activePage] || 'Monitor'}
+            {pageNames[activePage] || 'Life Vests'}
           </motion.h1>
         </div>
 

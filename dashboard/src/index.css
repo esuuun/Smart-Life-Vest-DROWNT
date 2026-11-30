@@ -1104,6 +1104,216 @@ button:disabled {
 }
 
 /* =============================================================================
+   FLEET SELECTION PAGE (MULTI-VEST CARDS)
+   ============================================================================= */
+
+.btn-back-fleet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface-soft);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.btn-back-fleet:hover {
+  border-color: var(--primary-deep);
+  background: var(--primary-mint-soft);
+  color: var(--status-safe);
+}
+
+.fleet-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.fleet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+.vest-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.15rem;
+  padding: 1.25rem;
+  text-align: left;
+  width: 100%;
+  font-family: inherit;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.vest-card-active {
+  cursor: pointer;
+  border: 1.5px solid var(--primary-deep);
+  box-shadow: var(--shadow-sm);
+}
+
+.vest-card-active:hover {
+  border-color: var(--accent-orange);
+  box-shadow: var(--shadow-md);
+}
+
+.vest-card-active.is-crit {
+  border-color: var(--status-crit);
+}
+
+.vest-card-active.is-warn {
+  border-color: var(--status-warn);
+}
+
+.vest-card-locked {
+  background: var(--bg-surface-soft);
+  border: 1px dashed var(--border-medium);
+  opacity: 0.72;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.vest-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.vest-icon-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--primary-deep);
+  color: #FFFFFF;
+}
+
+.vest-icon-badge.is-crit {
+  background: var(--status-crit-solid);
+}
+
+.vest-icon-badge.is-warn {
+  background: var(--status-warn-solid);
+}
+
+.vest-icon-badge.is-locked {
+  background: var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.vest-title-group {
+  flex: 1;
+  min-width: 0;
+}
+
+.vest-id {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.01em;
+}
+
+.vest-meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.vest-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-subtle);
+}
+
+.vest-metrics-strip.is-locked {
+  background: transparent;
+}
+
+.vest-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vest-metric-lbl {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.vest-metric-val {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.vest-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.vest-link-info {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+
+.vest-gps-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.vest-open-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent-orange-text);
+  flex-shrink: 0;
+}
+
+.vest-locked-note {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.vest-soon-pill {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  color: var(--text-muted);
+}
+
+/* =============================================================================
    SECONDARY PAGES (REPORT, HISTORY, DEVICES, SETTINGS)
    ============================================================================= */
 
@@ -1669,6 +1879,10 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 
+  .fleet-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .report-split-grid {
     grid-template-columns: 1fr;
   }
@@ -1724,6 +1938,10 @@ button:disabled {
   }
 
   .kpi-trio {
+    grid-template-columns: 1fr;
+  }
+
+  .fleet-grid {
     grid-template-columns: 1fr;
   }
 

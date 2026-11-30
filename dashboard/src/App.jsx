@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MotionConfig, AnimatePresence, motion } from 'motion/react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
+import VestFleetPage from './components/VestFleetPage';
 import OverviewPage from './components/OverviewPage';
 import ReportPage from './components/ReportPage';
 import HistoryPage from './components/HistoryPage';
@@ -55,6 +56,7 @@ const initialTelemetry = {
 
 export default function App() {
   const [activePage, setActivePage] = useState('overview');
+  const [selectedVestId, setSelectedVestId] = useState(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
@@ -330,7 +332,12 @@ export default function App() {
 
         <Sidebar
           activePage={activePage}
-          setActivePage={setActivePage}
+          setActivePage={(page) => {
+            if (page === 'overview' && activePage === 'overview') {
+              setSelectedVestId(null);
+            }
+            setActivePage(page);
+          }}
           isCollapsed={isSidebarCollapsed}
           setIsCollapsed={setIsSidebarCollapsed}
           connectionState={connectionState}
@@ -344,6 +351,8 @@ export default function App() {
         <div className={`main-viewport ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
           <Header
             activePage={activePage}
+            selectedVestId={selectedVestId}
+            onBackToFleet={() => setSelectedVestId(null)}
             onToggleMobileSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
             connectionState={connectionState}
             isConnecting={isConnecting}
@@ -403,13 +412,29 @@ export default function App() {
 
             <AnimatePresence mode="wait">
               <motion.div
-                key={activePage}
+                key={activePage === 'overview' ? `overview-${selectedVestId || 'fleet'}` : activePage}
                 variants={PAGE_VARIANTS}
                 initial="initial"
                 animate="animate"
                 exit="exit"
               >
-                {activePage === 'overview' && (
+                {activePage === 'overview' && !selectedVestId && (
+                  <VestFleetPage
+                    telemetry={telemetry}
+                    connectionState={connectionState}
+                    isConnecting={isConnecting}
+                    isSimulatorActive={isSimulatorActive}
+                    onSelectVest={(vestId) => setSelectedVestId(vestId)}
+                    onConnectSerial={handleConnectSerial}
+                    onDisconnectSerial={handleDisconnectSerial}
+                    onConnectBLE={handleConnectBLE}
+                    onDisconnectBLE={handleDisconnectBLE}
+                    onToggleSimulator={handleToggleSimulator}
+                    thresholds={thresholds}
+                  />
+                )}
+
+                {activePage === 'overview' && selectedVestId && (
                   <OverviewPage
                     telemetry={telemetry}
                     breadcrumbs={breadcrumbs}
@@ -439,7 +464,10 @@ export default function App() {
                     currentScenario={currentScenario}
                     onExportCSV={handleExportCSV}
                     onToggleSimulator={handleToggleSimulator}
-                    onGoOverview={() => setActivePage('overview')}
+                    onGoOverview={() => {
+                      setSelectedVestId(telemetry.id || 'VEST-01');
+                      setActivePage('overview');
+                    }}
                   />
                 )}
 
